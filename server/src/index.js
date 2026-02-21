@@ -5,6 +5,7 @@ require("dotenv").config();
 const db = require("./db");
 const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
+const vehiclesRoutes = require("./routes/vehicles");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -16,6 +17,7 @@ app.use(express.json());
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/vehicles", vehiclesRoutes);
 
 // Health-check endpoint — pings the database
 app.get("/api/health", async (req, res) => {

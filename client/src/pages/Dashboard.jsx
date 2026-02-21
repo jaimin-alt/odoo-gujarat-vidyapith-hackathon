@@ -1,36 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import "./Dashboard.css";
-
-/* ── Mock data ─────────────────────────────────────── */
-const VEHICLES = [
-    { id: "V-001", name: "Tata Ace HT", type: "Truck", status: "On Trip", region: "North" },
-    { id: "V-002", name: "Ashok Leyland 12T", type: "Truck", status: "On Trip", region: "South" },
-    { id: "V-003", name: "Maruti Eeco", type: "Van", status: "Idle", region: "East" },
-    { id: "V-004", name: "Mahindra Bolero", type: "Van", status: "On Trip", region: "West" },
-    { id: "V-005", name: "BharatBenz 1617", type: "Truck", status: "In Shop", region: "North" },
-    { id: "V-006", name: "Bajaj Maxima", type: "Van", status: "In Shop", region: "South" },
-    { id: "V-007", name: "Hero Xpulse", type: "Bike", status: "On Trip", region: "East" },
-    { id: "V-008", name: "TVS Star City", type: "Bike", status: "Idle", region: "West" },
-    { id: "V-009", name: "Tata 407", type: "Truck", status: "On Trip", region: "North" },
-    { id: "V-010", name: "Force Traveller", type: "Van", status: "On Trip", region: "South" },
-    { id: "V-011", name: "Eicher Pro 2049", type: "Truck", status: "Idle", region: "East" },
-    { id: "V-012", name: "Honda Activa", type: "Bike", status: "On Trip", region: "West" },
-    { id: "V-013", name: "Tata Ultra 1918", type: "Truck", status: "In Shop", region: "North" },
-    { id: "V-014", name: "Piaggio Ape", type: "Van", status: "On Trip", region: "South" },
-    { id: "V-015", name: "Royal Enfield", type: "Bike", status: "Idle", region: "East" },
-    { id: "V-016", name: "Tata Signa 3518", type: "Truck", status: "On Trip", region: "West" },
-];
-
-const SHIPMENTS = [
-    { id: "S-001", origin: "Mumbai", dest: "Delhi", weight: "2.4T", status: "Pending" },
-    { id: "S-002", origin: "Chennai", dest: "Bangalore", weight: "1.1T", status: "Pending" },
-    { id: "S-003", origin: "Kolkata", dest: "Patna", weight: "0.8T", status: "Pending" },
-    { id: "S-004", origin: "Ahmedabad", dest: "Jaipur", weight: "3.6T", status: "Assigned" },
-    { id: "S-005", origin: "Hyderabad", dest: "Pune", weight: "1.9T", status: "Pending" },
-    { id: "S-006", origin: "Lucknow", dest: "Kanpur", weight: "0.5T", status: "Assigned" },
-    { id: "S-007", origin: "Surat", dest: "Vadodara", weight: "2.1T", status: "Pending" },
-    { id: "S-008", origin: "Kochi", dest: "Trivandrum", weight: "1.3T", status: "Assigned" },
-];
 
 const VEHICLE_TYPES = [
     { value: "All", icon: null },
@@ -39,43 +8,137 @@ const VEHICLE_TYPES = [
     { value: "Bike", icon: "/icons/bike.png" },
 ];
 const STATUSES = ["All", "On Trip", "Idle", "In Shop"];
-const REGIONS = ["All", "North", "South", "East", "West"];
+const REGIONS = ["All", "Ahmedabad", "Surat", "Vadodara", "Rajkot"];
 
 /* ── Status badge color helper ─────────────────────── */
 function statusClass(status) {
     switch (status) {
-        case "On Trip": return "badge--trip";
-        case "Idle": return "badge--idle";
-        case "In Shop": return "badge--shop";
-        case "Pending": return "badge--pending";
-        case "Assigned": return "badge--assigned";
+        case "On Trip": case "on_trip": return "badge--trip";
+        case "Idle": case "available": return "badge--idle";
+        case "In Shop": case "in_shop": return "badge--shop";
+        case "Pending": case "draft": return "badge--pending";
+        case "Assigned": case "dispatched": return "badge--assigned";
+        case "completed": return "badge--assigned";
         default: return "";
+    }
+}
+
+/* ── Format status for display ─────────────────────── */
+function formatStatus(status) {
+    switch (status) {
+        case "on_trip": return "On Trip";
+        case "available": return "Idle";
+        case "in_shop": return "In Shop";
+        case "retired": return "Retired";
+        case "draft": return "Pending";
+        case "dispatched": return "Dispatched";
+        case "completed": return "Completed";
+        case "cancelled": return "Cancelled";
+        default: return status;
     }
 }
 
 /* ── Dashboard component ───────────────────────────── */
 export default function Dashboard({ onLogout }) {
+    const [vehicles, setVehicles] = useState([]);
+    const [trips, setTrips] = useState([]);
+    const [kpis, setKpis] = useState({ activeFleet: 0, maintenanceAlerts: 0, utilizationRate: 0, pendingCargo: 0 });
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
     const [typeFilter, setTypeFilter] = useState("All");
     const [statusFilter, setStatusFilter] = useState("All");
     const [regionFilter, setRegionFilter] = useState("All");
 
+    /* ── Fetch data from backend ─────────────────────── */
+    useEffect(() => {
+        async function fetchDashboard() {
+            try {
+                const token = localStorage.getItem("token");
+                if (!token) {
+                    setError("Not authenticated. Please login.");
+                    setLoading(false);
+                    return;
+                }
+
+                // Fetch dashboard stats
+                const statsRes = await fetch("/api/dashboard/stats", {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (statsRes.status === 401 || statsRes.status === 403) {
+                    setError("Session expired. Please login again.");
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("user");
+                    if (onLogout) setTimeout(() => onLogout(), 2000);
+                    setLoading(false);
+                    return;
+                }
+
+                const statsData = await statsRes.json();
+
+                if (!statsRes.ok) {
+                    setError(statsData.error || "Failed to load dashboard.");
+                    setLoading(false);
+                    return;
+                }
+
+                setKpis(statsData.kpis);
+                setTrips(statsData.recentTrips || []);
+
+                // Fetch all vehicles for the fleet table
+                const vehiclesRes = await fetch("/api/vehicles", {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (vehiclesRes.ok) {
+                    const vehiclesData = await vehiclesRes.json();
+                    setVehicles(vehiclesData);
+                } else {
+                    // Fallback: build vehicle list from stats
+                    setVehicles([]);
+                }
+
+                setLoading(false);
+            } catch (err) {
+                setError("Network error. Please check your connection.");
+                setLoading(false);
+            }
+        }
+
+        fetchDashboard();
+    }, [onLogout]);
+
+    /* ── Filter vehicles ─────────────────────────────── */
     const filtered = useMemo(() => {
-        return VEHICLES.filter((v) => {
-            if (typeFilter !== "All" && v.type !== typeFilter) return false;
-            if (statusFilter !== "All" && v.status !== statusFilter) return false;
+        return vehicles.filter((v) => {
+            if (typeFilter !== "All" && v.type !== typeFilter.toLowerCase()) return false;
+            if (statusFilter !== "All") {
+                const statusMap = { "On Trip": "on_trip", "Idle": "available", "In Shop": "in_shop" };
+                if (v.status !== statusMap[statusFilter]) return false;
+            }
             if (regionFilter !== "All" && v.region !== regionFilter) return false;
             return true;
         });
-    }, [typeFilter, statusFilter, regionFilter]);
+    }, [vehicles, typeFilter, statusFilter, regionFilter]);
 
-    /* KPIs computed from filtered data */
-    const activeFleet = filtered.filter((v) => v.status === "On Trip").length;
-    const maintenanceAlerts = filtered.filter((v) => v.status === "In Shop").length;
-    const idle = filtered.filter((v) => v.status === "Idle").length;
-    const utilization = filtered.length > 0
-        ? Math.round(((filtered.length - idle) / filtered.length) * 100)
-        : 0;
-    const pendingCargo = SHIPMENTS.filter((s) => s.status === "Pending").length;
+    /* ── Loading state ─────────────────────────────── */
+    if (loading) {
+        return (
+            <div className="dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
+                <p style={{ color: "rgba(232,236,240,0.6)", fontSize: "1.1rem" }}>Loading dashboard...</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="dashboard" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", flexDirection: "column", gap: "1rem" }}>
+                <p style={{ color: "#ef4444", fontSize: "1.1rem" }}>{error}</p>
+                <button className="dashboard__logout" onClick={onLogout}>← Back to Login</button>
+            </div>
+        );
+    }
 
     return (
         <div className="dashboard">
@@ -98,7 +161,7 @@ export default function Dashboard({ onLogout }) {
                 <div className="kpi-card kpi-card--fleet">
                     <div className="kpi-card__icon">🚛</div>
                     <div className="kpi-card__info">
-                        <span className="kpi-card__value">{activeFleet}</span>
+                        <span className="kpi-card__value">{kpis.activeFleet}</span>
                         <span className="kpi-card__label">Active Fleet</span>
                         <span className="kpi-card__sub">Vehicles on trip</span>
                     </div>
@@ -107,7 +170,7 @@ export default function Dashboard({ onLogout }) {
                 <div className="kpi-card kpi-card--maintenance">
                     <div className="kpi-card__icon">🔧</div>
                     <div className="kpi-card__info">
-                        <span className="kpi-card__value">{maintenanceAlerts}</span>
+                        <span className="kpi-card__value">{kpis.maintenanceAlerts}</span>
                         <span className="kpi-card__label">Maintenance Alerts</span>
                         <span className="kpi-card__sub">Vehicles in shop</span>
                     </div>
@@ -116,7 +179,7 @@ export default function Dashboard({ onLogout }) {
                 <div className="kpi-card kpi-card--utilization">
                     <div className="kpi-card__icon">📊</div>
                     <div className="kpi-card__info">
-                        <span className="kpi-card__value">{utilization}%</span>
+                        <span className="kpi-card__value">{kpis.utilizationRate}%</span>
                         <span className="kpi-card__label">Utilization Rate</span>
                         <span className="kpi-card__sub">Assigned vs idle</span>
                     </div>
@@ -125,7 +188,7 @@ export default function Dashboard({ onLogout }) {
                 <div className="kpi-card kpi-card--cargo">
                     <div className="kpi-card__icon">📦</div>
                     <div className="kpi-card__info">
-                        <span className="kpi-card__value">{pendingCargo}</span>
+                        <span className="kpi-card__value">{kpis.pendingCargo}</span>
                         <span className="kpi-card__label">Pending Cargo</span>
                         <span className="kpi-card__sub">Awaiting assignment</span>
                     </div>
@@ -217,11 +280,11 @@ export default function Dashboard({ onLogout }) {
                             ) : (
                                 filtered.map((v) => (
                                     <tr key={v.id}>
-                                        <td className="td-mono">{v.id}</td>
+                                        <td className="td-mono">V-{String(v.id).padStart(3, "0")}</td>
                                         <td>{v.name}</td>
-                                        <td>{v.type}</td>
-                                        <td><span className={`badge ${statusClass(v.status)}`}>{v.status}</span></td>
-                                        <td>{v.region}</td>
+                                        <td style={{ textTransform: "capitalize" }}>{v.type}</td>
+                                        <td><span className={`badge ${statusClass(v.status)}`}>{formatStatus(v.status)}</span></td>
+                                        <td>{v.region || "—"}</td>
                                     </tr>
                                 ))
                             )}
@@ -230,11 +293,11 @@ export default function Dashboard({ onLogout }) {
                 </div>
             </section>
 
-            {/* Pending Shipments Table */}
-            <section className="dashboard__table-section" aria-label="Shipments">
+            {/* Recent Trips / Shipments Table */}
+            <section className="dashboard__table-section" aria-label="Recent Trips">
                 <h2 className="dashboard__section-title">
-                    Shipments
-                    <span className="dashboard__section-count">{SHIPMENTS.length} total</span>
+                    Recent Trips
+                    <span className="dashboard__section-count">{trips.length} trips</span>
                 </h2>
                 <div className="dashboard__table-wrap">
                     <table className="dashboard__table">
@@ -243,20 +306,30 @@ export default function Dashboard({ onLogout }) {
                                 <th>ID</th>
                                 <th>Origin</th>
                                 <th>Destination</th>
-                                <th>Weight</th>
+                                <th>Vehicle</th>
+                                <th>Driver</th>
+                                <th>Cargo</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {SHIPMENTS.map((s) => (
-                                <tr key={s.id}>
-                                    <td className="td-mono">{s.id}</td>
-                                    <td>{s.origin}</td>
-                                    <td>{s.dest}</td>
-                                    <td>{s.weight}</td>
-                                    <td><span className={`badge ${statusClass(s.status)}`}>{s.status}</span></td>
+                            {trips.length === 0 ? (
+                                <tr>
+                                    <td colSpan={7} className="dashboard__empty">No recent trips found.</td>
                                 </tr>
-                            ))}
+                            ) : (
+                                trips.map((t) => (
+                                    <tr key={t.id}>
+                                        <td className="td-mono">T-{String(t.id).padStart(3, "0")}</td>
+                                        <td>{t.origin}</td>
+                                        <td>{t.destination}</td>
+                                        <td>{t.vehicle_name}</td>
+                                        <td>{t.driver_name}</td>
+                                        <td>{t.cargo_weight} kg</td>
+                                        <td><span className={`badge ${statusClass(t.status)}`}>{formatStatus(t.status)}</span></td>
+                                    </tr>
+                                ))
+                            )}
                         </tbody>
                     </table>
                 </div>
