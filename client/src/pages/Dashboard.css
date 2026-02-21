@@ -248,6 +248,77 @@
     color: #0c1218;
 }
 
+/* ── Circular Icon Buttons (Vehicle Type) ────────────── */
+.filter-group__icons {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.filter-icon-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.2s ease;
+}
+
+.filter-icon-btn:hover {
+    transform: scale(1.08);
+}
+
+.filter-icon-btn__img,
+.filter-icon-btn__svg {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 4px;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.filter-icon-btn__svg {
+    color: rgba(232, 236, 240, 0.6);
+    padding: 12px;
+}
+
+.filter-icon-btn:hover .filter-icon-btn__img,
+.filter-icon-btn:hover .filter-icon-btn__svg {
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.filter-icon-btn--active .filter-icon-btn__img,
+.filter-icon-btn--active .filter-icon-btn__svg {
+    border-color: #00d4aa;
+    box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.3), 0 2px 12px rgba(0, 212, 170, 0.2);
+    background: rgba(0, 212, 170, 0.1);
+}
+
+.filter-icon-btn--active .filter-icon-btn__svg {
+    color: #00d4aa;
+}
+
+.filter-icon-btn__label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: rgba(232, 236, 240, 0.5);
+    transition: color 0.2s ease;
+}
+
+.filter-icon-btn--active .filter-icon-btn__label {
+    color: #00d4aa;
+}
+
 /* ── Tables ──────────────────────────────────────────── */
 .dashboard__table-section {
     margin-bottom: 2rem;
