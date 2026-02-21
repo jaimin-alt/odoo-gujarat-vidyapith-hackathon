@@ -5,7 +5,7 @@ const ROLES = [
   { value: "manager", label: "Manager" },
   { value: "dispatcher", label: "Dispatcher" },
   { value: "safety_officer", label: "Safety Officer" },
-  { value: "financial_analyst", label: "Financial Analyst" },
+  { value: "analyst", label: "Financial Analyst" },
 ];
 
 /* "Welcome to" in various Indian languages */
@@ -161,7 +161,7 @@ export default function AuthPage() {
     }
   };
 
-  const onLogin = (e) => {
+  const onLogin = async (e) => {
     e.preventDefault();
     const form = e.target;
     const email = form.email?.value?.trim() || "";
@@ -169,10 +169,28 @@ export default function AuthPage() {
     if (!email) { showMessage("Please enter your email.", true); return; }
     if (!validateEmail(email)) { showMessage("Please enter a valid email address.", true); return; }
     if (!password) { showMessage("Please enter your password.", true); return; }
-    showMessage(`Login requested as ${loginRole}. Connect your backend here.`);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showMessage(data.error || "Login failed.", true);
+        return;
+      }
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      showMessage(`Welcome back, ${data.user.name}! Redirecting...`);
+      // TODO: navigate to dashboard after login
+    } catch (err) {
+      showMessage("Network error. Please try again.", true);
+    }
   };
 
-  const onRegister = (e) => {
+  const onRegister = async (e) => {
     e.preventDefault();
     const form = e.target;
     const name = form.name?.value?.trim() || "";
@@ -183,7 +201,25 @@ export default function AuthPage() {
     if (!email) { showMessage("Please enter your email.", true); return; }
     if (!validateEmail(email)) { showMessage("Please enter a valid email address.", true); return; }
     if (!password || password.length < 8) { showMessage("Password must be at least 8 characters.", true); return; }
-    showMessage(`Registration requested as ${role}. Connect your backend here.`);
+
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password, role }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showMessage(data.error || "Registration failed.", true);
+        return;
+      }
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      showMessage(`Account created! Welcome, ${data.user.name}!`);
+      // TODO: navigate to dashboard after registration
+    } catch (err) {
+      showMessage("Network error. Please try again.", true);
+    }
   };
 
   const scrollToContact = () => {
