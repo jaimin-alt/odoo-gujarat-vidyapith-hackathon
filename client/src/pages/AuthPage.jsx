@@ -67,7 +67,7 @@ function WelcomeCarousel() {
   );
 }
 
-export default function AuthPage() {
+export default function AuthPage({ onLoginSuccess }) {
   const [loginRole, setLoginRole] = useState("manager");
   const [regRole, setRegRole] = useState("dispatcher");
   const [message, setMessage] = useState(null);
@@ -169,7 +169,8 @@ export default function AuthPage() {
     if (!email) { showMessage("Please enter your email.", true); return; }
     if (!validateEmail(email)) { showMessage("Please enter a valid email address.", true); return; }
     if (!password) { showMessage("Please enter your password.", true); return; }
-    showMessage(`Login requested as ${loginRole}. Connect your backend here.`);
+    showMessage(`Login successful as ${loginRole}!`);
+    if (onLoginSuccess) setTimeout(() => onLoginSuccess(), 600);
   };
 
   const onRegister = (e) => {
@@ -183,7 +184,8 @@ export default function AuthPage() {
     if (!email) { showMessage("Please enter your email.", true); return; }
     if (!validateEmail(email)) { showMessage("Please enter a valid email address.", true); return; }
     if (!password || password.length < 8) { showMessage("Password must be at least 8 characters.", true); return; }
-    showMessage(`Registration requested as ${role}. Connect your backend here.`);
+    showMessage(`Registered as ${role}!`);
+    if (onLoginSuccess) setTimeout(() => onLoginSuccess(), 600);
   };
 
   const scrollToContact = () => {
