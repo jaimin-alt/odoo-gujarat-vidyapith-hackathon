@@ -67,7 +67,7 @@ function WelcomeCarousel() {
   );
 }
 
-export default function AuthPage() {
+export default function AuthPage({ onLoginSuccess }) {
   const [loginRole, setLoginRole] = useState("manager");
   const [regRole, setRegRole] = useState("dispatcher");
   const [message, setMessage] = useState(null);
@@ -184,7 +184,7 @@ export default function AuthPage() {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
       showMessage(`Welcome back, ${data.user.name}! Redirecting...`);
-      // TODO: navigate to dashboard after login
+      if (onLoginSuccess) setTimeout(() => onLoginSuccess(), 600);
     } catch (err) {
       showMessage("Network error. Please try again.", true);
     }
@@ -216,7 +216,7 @@ export default function AuthPage() {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
       showMessage(`Account created! Welcome, ${data.user.name}!`);
-      // TODO: navigate to dashboard after registration
+      if (onLoginSuccess) setTimeout(() => onLoginSuccess(), 600);
     } catch (err) {
       showMessage("Network error. Please try again.", true);
     }
