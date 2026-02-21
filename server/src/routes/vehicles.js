@@ -1,6 +1,6 @@
 const express = require("express");
 const db = require("../db");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, authorizeRoles } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -31,6 +31,129 @@ router.get("/", authenticateToken, async (req, res) => {
     } catch (error) {
         console.error("Vehicles list error:", error.message);
         res.status(500).json({ error: "Failed to fetch vehicles" });
+    }
+});
+
+// GET /api/vehicles/:id — get single vehicle
+router.get("/:id", authenticateToken, async (req, res) => {
+    try {
+        const result = await db.query("SELECT * FROM vehicles WHERE id = $1", [req.params.id]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Vehicle not found" });
+        }
+        res.json(result.rows[0]);
+    } catch (error) {
+        console.error("Vehicle fetch error:", error.message);
+        res.status(500).json({ error: "Failed to fetch vehicle" });
+    }
+});
+
+// POST /api/vehicles — create new vehicle
+router.post("/", authenticateToken, authorizeRoles("manager"), async (req, res) => {
+    try {
+        const { name, license_plate, type, max_capacity, odometer, region } = req.body;
+
+        if (!name || !license_plate || !type || !max_capacity) {
+            return res.status(400).json({ error: "Name, license plate, type, and max capacity are required." });
+        }
+
+        const validTypes = ["truck", "van", "bike"];
+        if (!validTypes.includes(type)) {
+            return res.status(400).json({ error: `Type must be one of: ${validTypes.join(", ")}` });
+        }
+
+        // Check duplicate license plate
+        const existing = await db.query("SELECT id FROM vehicles WHERE license_plate = $1", [license_plate]);
+        if (existing.rows.length > 0) {
+            return res.status(409).json({ error: "Vehicle with this license plate already exists." });
+        }
+
+        const result = await db.query(
+            `INSERT INTO vehicles (name, license_plate, type, max_capacity, odometer, region, status)
+             VALUES ($1, $2, $3, $4, $5, $6, 'available')
+             RETURNING *`,
+            [name, license_plate, type, max_capacity, odometer || 0, region || null]
+        );
+
+        res.status(201).json(result.rows[0]);
+    } catch (error) {
+        console.error("Vehicle create error:", error.message);
+        res.status(500).json({ error: "Failed to create vehicle" });
+    }
+});
+
+// PUT /api/vehicles/:id — update vehicle
+router.put("/:id", authenticateToken, authorizeRoles("manager"), async (req, res) => {
+    try {
+        const { name, license_plate, type, max_capacity, odometer, region, status } = req.body;
+
+        // Validate status if provided
+        if (status) {
+            const validStatuses = ["available", "on_trip", "in_shop", "retired"];
+            if (!validStatuses.includes(status)) {
+                return res.status(400).json({ error: `Status must be one of: ${validStatuses.join(", ")}` });
+            }
+        }
+
+        const result = await db.query(
+            `UPDATE vehicles
+             SET name = COALESCE($1, name),
+                 license_plate = COALESCE($2, license_plate),
+                 type = COALESCE($3, type),
+                 max_capacity = COALESCE($4, max_capacity),
+                 odometer = COALESCE($5, odometer),
+                 region = COALESCE($6, region),
+                 status = COALESCE($7, status)
+             WHERE id = $8
+             RETURNING *`,
+            [name, license_plate, type, max_capacity, odometer, region, status, req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Vehicle not found" });
+        }
+
+        res.json(result.rows[0]);
+    } catch (error) {
+        console.error("Vehicle update error:", error.message);
+        res.status(500).json({ error: "Failed to update vehicle" });
+    }
+});
+
+// PATCH /api/vehicles/:id/retire — toggle retired status
+router.patch("/:id/retire", authenticateToken, authorizeRoles("manager"), async (req, res) => {
+    try {
+        const vehicle = await db.query("SELECT * FROM vehicles WHERE id = $1", [req.params.id]);
+        if (vehicle.rows.length === 0) {
+            return res.status(404).json({ error: "Vehicle not found" });
+        }
+
+        const currentStatus = vehicle.rows[0].status;
+        const newStatus = currentStatus === "retired" ? "available" : "retired";
+
+        const result = await db.query(
+            "UPDATE vehicles SET status = $1 WHERE id = $2 RETURNING *",
+            [newStatus, req.params.id]
+        );
+
+        res.json({ message: `Vehicle ${newStatus === "retired" ? "retired" : "reactivated"}`, vehicle: result.rows[0] });
+    } catch (error) {
+        console.error("Vehicle retire error:", error.message);
+        res.status(500).json({ error: "Failed to update vehicle status" });
+    }
+});
+
+// DELETE /api/vehicles/:id — delete vehicle
+router.delete("/:id", authenticateToken, authorizeRoles("manager"), async (req, res) => {
+    try {
+        const result = await db.query("DELETE FROM vehicles WHERE id = $1 RETURNING id", [req.params.id]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Vehicle not found" });
+        }
+        res.json({ message: "Vehicle deleted", id: result.rows[0].id });
+    } catch (error) {
+        console.error("Vehicle delete error:", error.message);
+        res.status(500).json({ error: "Failed to delete vehicle" });
     }
 });
 
