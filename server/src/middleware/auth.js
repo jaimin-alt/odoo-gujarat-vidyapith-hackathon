@@ -5,7 +5,7 @@ const JWT_SECRET = process.env.JWT_SECRET || "fleetflow-secret-key-change-in-pro
 // Verify JWT token
 function authenticateToken(req, res, next) {
     const authHeader = req.headers["authorization"];
-    const token = authHeader && authHeader.split(" ")[1]; // Bearer TOKEN
+    const token = (authHeader && authHeader.split(" ")[1]) || req.query.token; // Support header or query param
 
     if (!token) {
         return res.status(401).json({ error: "Access denied. No token provided." });
