@@ -3,7 +3,7 @@ import "./DashboardLayout.css";
 
 /* Role → allowed page keys */
 const ROLE_PAGES = {
-    manager: ["dashboard", "vehicles"],
+    manager: ["dashboard", "vehicles", "drivers"],
     dispatcher: ["dashboard", "trips"],
     safety_officer: ["dashboard", "maintenance", "drivers"],
     analyst: ["dashboard", "fuel", "analytics"],

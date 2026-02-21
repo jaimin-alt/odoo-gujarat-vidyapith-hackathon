@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import "./Dashboard.css";
 
 const TOKEN = () => localStorage.getItem("token");
@@ -80,12 +81,39 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                <div className="kpi-card kpi-card--utilization">
-                    <div className="kpi-card__icon">📊</div>
-                    <div className="kpi-card__info">
-                        <span className="kpi-card__value">{kpis.utilizationRate}%</span>
-                        <span className="kpi-card__label">Utilization Rate</span>
-                        <span className="kpi-card__sub">Assigned vs idle</span>
+                <div className="kpi-card kpi-card--utilization" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingRight: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', width: '100%' }}>
+                        <div className="kpi-card__icon">📊</div>
+                        <div className="kpi-card__info" style={{ flex: 1 }}>
+                            <span className="kpi-card__value">{kpis.utilizationRate}%</span>
+                            <span className="kpi-card__label">Utilization Rate</span>
+                        </div>
+                    </div>
+                    {/* Animated Apple-Style Donut Chart */}
+                    <div style={{ width: '100%', height: '100px', alignSelf: 'center', marginTop: '0.25rem' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie
+                                    data={[
+                                        { name: 'Active', value: kpis.utilizationRate },
+                                        { name: 'Idle', value: 100 - kpis.utilizationRate }
+                                    ]}
+                                    innerRadius={30}
+                                    outerRadius={45}
+                                    paddingAngle={5}
+                                    dataKey="value"
+                                    stroke="none"
+                                >
+                                    <Cell key="cell-0" fill="#6366f1" />  {/* Active - Indigo */}
+                                    <Cell key="cell-1" fill="rgba(255,255,255,0.1)" /> {/* Idle - Translucent */}
+                                </Pie>
+                                <Tooltip
+                                    cursor={{ fill: 'transparent' }}
+                                    contentStyle={{ background: 'rgba(30, 30, 35, 0.85)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }}
+                                    itemStyle={{ color: '#fff' }}
+                                />
+                            </PieChart>
+                        </ResponsiveContainer>
                     </div>
                 </div>
 
