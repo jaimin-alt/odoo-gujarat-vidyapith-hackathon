@@ -32,7 +32,12 @@ const SHIPMENTS = [
     { id: "S-008", origin: "Kochi", dest: "Trivandrum", weight: "1.3T", status: "Assigned" },
 ];
 
-const VEHICLE_TYPES = ["All", "Truck", "Van", "Bike"];
+const VEHICLE_TYPES = [
+    { value: "All", icon: null },
+    { value: "Truck", icon: "/icons/truck.png" },
+    { value: "Van", icon: "/icons/van.png" },
+    { value: "Bike", icon: "/icons/bike.png" },
+];
 const STATUSES = ["All", "On Trip", "Idle", "In Shop"];
 const REGIONS = ["All", "North", "South", "East", "West"];
 
@@ -131,14 +136,26 @@ export default function Dashboard({ onLogout }) {
             <section className="dashboard__filters" aria-label="Filters">
                 <div className="filter-group">
                     <label className="filter-group__label">Vehicle Type</label>
-                    <div className="filter-group__pills">
+                    <div className="filter-group__icons">
                         {VEHICLE_TYPES.map((t) => (
                             <button
-                                key={t}
-                                className={`filter-pill ${typeFilter === t ? "filter-pill--active" : ""}`}
-                                onClick={() => setTypeFilter(t)}
+                                key={t.value}
+                                className={`filter-icon-btn ${typeFilter === t.value ? "filter-icon-btn--active" : ""}`}
+                                onClick={() => setTypeFilter(t.value)}
+                                title={t.value}
+                                aria-label={t.value}
                             >
-                                {t}
+                                {t.icon ? (
+                                    <img src={t.icon} alt={t.value} className="filter-icon-btn__img" />
+                                ) : (
+                                    <svg className="filter-icon-btn__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                                    </svg>
+                                )}
+                                <span className="filter-icon-btn__label">{t.value}</span>
                             </button>
                         ))}
                     </div>
